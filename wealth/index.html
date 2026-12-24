@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icon-180.png">
@@ -10,7 +11,6 @@
 <title>Wealth Command Center</title>
 <meta name="claude:search" content="Personal wealth dashboard based in CAD with HKD and USD views. Track accounts, holdings, contributions, growth projections and a financial independence target date. Manual entry, saved in the browser, with JSON backup.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* layout: header + summary ledger, tabbed work areas, single column on phones */
 :root{--bg:#eef2f1;--card:#fbfdfc;--fg:#13231f;--mute:#556b65;--line:#cfdbd7;--accent:#0b6e5f;--on:#fff;--gold:#9a6a08;--bad:#a9322b;--blue:#3b5bb5;
@@ -89,8 +89,19 @@ function clean(o){
  return{v:1,demo:!!o.demo,display:o.display==='CAD'||fx[o.display]?o.display:'CAD',fx,fxDate:String(o.fxDate||''),accounts,holdings,plan:p,goal:g,history};
 }
 let S,storeOK=true,edit={h:null,a:null},horizon=20,armed=null,msg='';
-try{const raw=localStorage.getItem(KEY);S=raw?clean(JSON.parse(raw)):demo()}catch(e){S=demo();storeOK=false}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));storeOK=true}catch(e){storeOK=false}}
+let vault=null,locked=null,sealed='',queue=Promise.resolve();
+const b64=u=>{let t='';for(const x of new Uint8Array(u))t+=String.fromCharCode(x);return btoa(t)};
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function derive(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ return{salt,key:await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}}
+async function seal(v,text){const iv=crypto.getRandomValues(new Uint8Array(12));
+ const d=await crypto.subtle.encrypt({name:'AES-GCM',iv},v.key,new TextEncoder().encode(text));return JSON.stringify({enc:1,salt:b64(v.salt),iv:b64(iv),data:b64(d)})}
+async function unseal(o,pw){const v=await derive(pw,unb64(o.salt));
+ const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},v.key,unb64(o.data));return{v,obj:JSON.parse(new TextDecoder().decode(d))}}
+try{const raw=localStorage.getItem(KEY),o=raw?JSON.parse(raw):null;if(o&&o.enc){locked=o;S=demo()}else S=o?clean(o):demo()}catch(e){S=demo();storeOK=false}
+function save(){if(locked)return queue;const text=JSON.stringify(S),v=vault;
+ return queue=queue.then(async()=>{try{const out=v?await seal(v,text):text;localStorage.setItem(KEY,out);sealed=v?out:'';storeOK=true}catch(e){storeOK=false;render()}})}
+const backupText=()=>vault?sealed:JSON.stringify(S)
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rate=c=>c==='CAD'?1:S.fx[c];
 const fmt=(cad,c=S.display)=>new Intl.NumberFormat('en-CA',{style:'currency',currency:c,currencyDisplay:'code',maximumFractionDigits:0}).format(cad/rate(c));
@@ -163,8 +174,10 @@ fire(){const g=S.goal,r=S.plan.ret,suggest=g.wr>0?g.spend/(g.wr/100):0;
  <div class="scroll"><table><tr><th>年回報</th><th>預計達標</th></tr>${[r-2,r,r+2].map(x=>`<tr><td>${x}%</td><td>${etaText(eta(x))}</td></tr>`).join('')}</table></div></section>
  <section class="card"><h2>由生活開支推算目標</h2><form data-form="spend" class="form">${inp('g-spend','退休後每年開支 CAD',g.spend,'number','min="0"')}${inp('g-wr','每年提取率 %',g.wr,'number','min="0.1"')}<button>計算並套用為目標</button></form>
  <div>建議目標：<b>${fmt(suggest)}</b></div><div class="mute">開支用今日價錢填，套用後會自動勾選「今日購買力」。4% 只係常見粗略法則，未計稅同政府退休金。</div></section>`},
-backup(){return`<section class="card"><h2>匯出備份</h2><div class="row"><button class="pri" data-act="export">下載 JSON</button><button data-act="copy">複製 JSON</button></div><div class="mute">下載唔到就用下面文字框，全選複製，貼去記事本儲存。備份包含你嘅資產金額，請放喺安全地方。</div><textarea id="out" readonly aria-label="備份內容">${esc(JSON.stringify(S))}</textarea></section>
- <section class="card"><h2>匯入備份</h2><input type="file" id="file" accept=".json,application/json"><textarea id="in" placeholder="或者將 JSON 貼喺度" aria-label="貼上備份"></textarea><div class="row"><button class="pri" data-act="import">匯入並取代現有資料</button></div></section>
+backup(){return`<section class="card"><h2>密碼加密</h2><form data-form="pw" class="form">${inp('pw1',vault?'新密碼':'設定密碼（最少 8 個字元）','','password','required minlength="8" autocomplete="new-password"')}${inp('pw2','再輸入一次','','password','required autocomplete="new-password"')}<button class="pri">${vault?'更改密碼':'啟用加密'}</button></form>
+ <div class="mute">${vault?'已加密。離開超過 5 分鐘會自動鎖上，匯出嘅備份亦係加密。':'未加密。'}忘記密碼就冇辦法救返資料。</div>${vault?'<div class="row"><button data-act="lock">即刻鎖上</button></div>':''}</section>
+ <section class="card"><h2>匯出備份</h2><div class="row"><button class="pri" data-act="export">下載 JSON</button><button data-act="copy">複製 JSON</button></div><div class="mute">下載唔到就用下面文字框，全選複製，貼去記事本儲存。備份包含你嘅資產金額，請放喺安全地方。</div><textarea id="out" readonly aria-label="備份內容">${esc(backupText())}</textarea></section>
+ <section class="card"><h2>匯入備份</h2><input type="file" id="file" accept=".json,application/json"><textarea id="in" placeholder="或者將 JSON 貼喺度" aria-label="貼上備份"></textarea>${inp('in-pw','備份密碼（加密備份先需要）','','password','autocomplete="off"')}<div class="row"><button class="pri" data-act="import">匯入並取代現有資料</button></div></section>
  <section class="card"><h2>重新開始</h2><div class="row"><button class="del" data-act="wipe">${armed==='wipe'?'再按確認清空':'清空所有資料'}</button></div></section>`}
 };
 
@@ -190,6 +203,8 @@ function hover(ev){const svg=ev.target.closest&&ev.target.closest('#chart');if(!
 const tab=()=>TABS[location.hash.slice(1)]?location.hash.slice(1):'overview';
 const $=id=>document.getElementById(id);
 function render(){
+ if(locked){$('ccy').innerHTML='';$('nav').innerHTML='';$('banner').innerHTML=msg?`<div class="note" role="alert">${esc(msg)}</div>`:'';
+  $('main').innerHTML=`<section class="card"><h2>已鎖上</h2><form data-form="unlock" class="form">${inp('pw','密碼','','password','required autocomplete="current-password"')}<button class="pri">解鎖</button></form></section>`;return}
  $('ccy').innerHTML=['CAD','HKD','USD'].map(c=>`<button data-act="ccy" data-id="${c}" aria-pressed="${S.display===c}">${c}</button>`).join('');
  $('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<a href="#${k}" class="${tab()===k?'on':''}">${v}</a>`).join('');
  let b='';
@@ -199,7 +214,12 @@ function render(){
  $('banner').innerHTML=b;$('main').innerHTML=VIEWS[tab()]();
 }
 function commit(m=''){msg=m;armed=null;save();render()}
-document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target.dataset.form,v=id=>$(id).value.trim();
+document.addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target.dataset.form,v=id=>$(id).value.trim();
+ if(f==='unlock'){try{const r=await unseal(locked,$('pw').value);S=clean(r.obj);vault=r.v;sealed=JSON.stringify(locked);locked=null;msg=''}catch(e){msg='密碼唔啱'}render();return}
+ if(locked)return;
+ if(f==='pw'){const a=$('pw1').value;if(a.length<8||a!==$('pw2').value){msg='兩次密碼要一樣，最少 8 個字元。';render();return}
+  if(!window.crypto?.subtle){msg='呢個環境用唔到加密，請用 https 網址開。';render();return}
+  vault=await derive(a,crypto.getRandomValues(new Uint8Array(16)));await save();msg=storeOK?'已加密。舊嘅明文備份請刪除。':'儲存失敗';render();return}
  if(f==='holding'){const h={id:edit.h||uid(),acc:v('f-acc'),name:v('f-name'),cls:v('f-cls'),ccy:v('f-ccy'),value:Math.max(0,num(v('f-value'))),inc:$('f-inc').checked};
   if(!h.name)return;const i=S.holdings.findIndex(x=>x.id===h.id);i<0?S.holdings.push(h):S.holdings[i]=h;edit.h=null;commit('已儲存 '+h.name)}
  else if(f==='account'){if(v('f-aname')){S.accounts.push({id:uid(),name:v('f-aname')});commit('已新增帳戶')}}
@@ -222,13 +242,15 @@ document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-a
  else if(a==='delA'){S.accounts=S.accounts.filter(x=>x.id!==id);S.holdings=S.holdings.filter(x=>x.acc!==id);edit={h:null,a:null};commit('帳戶已刪除')}
  else if(a==='delSnap'){S.history=S.history.filter(x=>x.date!==id);commit()}
  else if(a==='snap'){if(S.demo){msg='請先清除範例，再記錄真實數字。';render();return}const t=sums(),d=today();S.history=S.history.filter(x=>x.date!==d);S.history.push({date:d,total:t.total,inv:t.inv,cash:t.cash});S.history.sort((x,y)=>x.date.localeCompare(y.date));commit('已記錄 '+d)}
- else if(a==='copy'){try{await navigator.clipboard.writeText(JSON.stringify(S));msg='已複製 JSON';render()}catch(e){$('out').select();msg=''}}
- else if(a==='export'){const dl=await window.claude?.use?.('downloads');if(!dl){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));l.download='wealth-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();return}
+ else if(a==='lock'){await queue;location.reload()}
+ else if(a==='copy'){try{await queue;await navigator.clipboard.writeText(backupText());msg='已複製 JSON';render()}catch(e){$('out').select();msg=''}}
+ else if(a==='export'){await queue;const dl=null;if(!dl){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));l.download='wealth-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();return}
   try{await dl.save({filename:'wealth-backup-'+today()+'.json',data:JSON.stringify(S,null,2)})}catch(e){msg='下載未完成，可以改用「複製 JSON」。';render()}}
- else if(a==='import'){try{S=clean(JSON.parse($('in').value));edit={h:null,a:null};commit('匯入成功')}catch(e){msg='匯入失敗：內容唔係有效嘅備份 JSON。原有資料冇改動。';render()}}
+ else if(a==='import'){try{let o=JSON.parse($('in').value);if(o.enc)o=(await unseal(o,$('in-pw').value)).obj;S=clean(o);edit={h:null,a:null};commit('匯入成功')}catch(e){msg='匯入失敗：備份內容或者密碼唔啱。原有資料冇改動。';render()}}
 });
 document.addEventListener('change',async ev=>{if(ev.target.id==='file'&&ev.target.files[0]){$('in').value=await ev.target.files[0].text()}});
 document.addEventListener('pointermove',hover);document.addEventListener('pointerdown',hover);
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(vault&&hiddenAt&&Date.now()-hiddenAt>3e5)location.reload()});
 addEventListener('hashchange',()=>{msg='';armed=null;render()});
 render();
 </script>

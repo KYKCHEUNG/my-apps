@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Apps">
+<style>:root{padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}body{margin:0}</style>
+</head><body>
+<title>Wealth Command Center</title>
+<meta name="claude:search" content="Personal wealth dashboard based in CAD with HKD and USD views. Track accounts, holdings, contributions, growth projections and a financial independence target date. Manual entry, saved in the browser, with JSON backup.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* layout: header + summary ledger, tabbed work areas, single column on phones */
+:root{--bg:#eef2f1;--card:#fbfdfc;--fg:#13231f;--mute:#556b65;--line:#cfdbd7;--accent:#0b6e5f;--on:#fff;--gold:#9a6a08;--bad:#a9322b;--blue:#3b5bb5;
+--head:'Space Grotesk',system-ui,sans-serif;--body:'Inter',system-ui,"PingFang HK","Noto Sans TC",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1715;--card:#14221f;--fg:#e4efeb;--mute:#93aaa3;--line:#2a3f3a;--accent:#4cc3ab;--on:#06201a;--gold:#e2b252;--bad:#ff8a80;--blue:#8fa8ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1715;--card:#14221f;--fg:#e4efeb;--mute:#93aaa3;--line:#2a3f3a;--accent:#4cc3ab;--on:#06201a;--gold:#e2b252;--bad:#ff8a80;--blue:#8fa8ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:960px;margin:0 auto;padding-block:20px 48px;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--head);margin:0;line-height:1.2}h1{font-size:1.6rem}h2{font-size:1.15rem}h3{font-size:1rem}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}
+.mute{color:var(--mute);font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+button,input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;min-width:0;max-width:100%}
+button{cursor:pointer;font-weight:600}button.pri{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button.del{color:var(--bad)}button.sm{padding:4px 9px;font-size:.85rem}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+nav{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+nav a{padding:10px 12px;text-decoration:none;color:var(--mute);white-space:nowrap;border-bottom:3px solid transparent;font-weight:600}
+nav a.on{color:var(--fg);border-color:var(--accent)}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.hero>div{border-top:2px solid var(--fg);padding-top:6px;min-width:0}
+.big{font-family:var(--head);font-size:clamp(1.15rem,5vw,1.55rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--mute);min-width:0}label input,label select{color:var(--fg);font-size:1rem}
+label.ck{flex-direction:row;align-items:center;gap:6px;align-self:center}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-size:.78rem;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
+.note{border:1px dashed var(--gold);border-radius:10px;padding:10px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+svg{width:100%;height:auto;display:block;touch-action:pan-y}svg text{fill:var(--mute);font:11px var(--body)}
+textarea{width:100%;height:140px;font-family:monospace;font-size:12px}
+</style>
+<div class="wrap">
+<a href="../" style="color:var(--accent)">← My Apps</a>
+<header>
+ <div><h1>Wealth Command Center</h1><div class="mute">以 CAD 為基準 · 手動更新市值 · 資料只存喺呢部裝置嘅瀏覽器</div></div>
+ <div class="seg" id="ccy" aria-label="顯示貨幣"></div>
+</header>
+<div id="banner"></div>
+<nav id="nav"></nav>
+<main id="main" style="display:flex;flex-direction:column;gap:16px;min-width:0"></main>
+<div class="mute">回報率只係假設，唔係保證。模擬唔計稅款、費用同匯率波動。</div>
+</div>
+<script>
+const KEY='wcc-v1';
+const CLASSES=['ETF','股票','基金','現金／貨幣市場','其他資產'];
+const CASH='現金／貨幣市場',OTHER='其他資產';
+const FREQ={weekly:['每星期',52],biweekly:['每兩星期',26],monthly:['每月',12],yearly:['每年',1]};
+const TABS={overview:'總覽',holdings:'帳戶與持倉',plan:'供款與假設',growth:'增長圖',fire:'財務自由',backup:'備份'};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function demo(){return{v:1,demo:true,display:'CAD',fx:{USD:1.4347,HKD:0.1832},fxDate:'2026-12-22',
+accounts:[{id:'a1',name:'銀行'},{id:'a2',name:'券商'},{id:'a3',name:'退休計劃'},{id:'a4',name:'現金戶口'}],
+holdings:[{id:'h1',acc:'a2',name:'美股 ETF',cls:'ETF',ccy:'USD',value:30000,inc:true},
+{id:'h2',acc:'a1',name:'基金 A',cls:'基金',ccy:'CAD',value:15000,inc:true},
+{id:'h3',acc:'a2',name:'USD Money Market',cls:CASH,ccy:'USD',value:5000,inc:true},
+{id:'h4',acc:'a3',name:'退休計劃基金',cls:'基金',ccy:'CAD',value:40000,inc:true},
+{id:'h5',acc:'a4',name:'儲蓄戶口',cls:CASH,ccy:'CAD',value:10000,inc:true}],
+plan:{amount:1000,freq:'biweekly',step:3,ret:6,cashRet:2.5,infl:2},
+goal:{target:1500000,real:false,spend:60000,wr:4},history:[]}}
+const num=(x,d=0)=>Number.isFinite(+x)?+x:d;
+function clean(o){
+ if(!o||!Array.isArray(o.accounts)||!Array.isArray(o.holdings))throw new Error('唔係呢個工具嘅備份檔');
+ const d=demo(),fx={};
+ for(const[k,v]of Object.entries(o.fx||d.fx))if(/^[A-Z]{3}$/.test(k)&&k!=='CAD'&&num(v)>0)fx[k]=+v;
+ fx.USD=fx.USD||d.fx.USD;fx.HKD=fx.HKD||d.fx.HKD;
+ const accounts=o.accounts.map(a=>({id:String(a.id),name:String(a.name)}));
+ const holdings=o.holdings.map(h=>({id:String(h.id),acc:String(h.acc),name:String(h.name),cls:CLASSES.includes(h.cls)?h.cls:OTHER,ccy:h.ccy==='CAD'||fx[h.ccy]?h.ccy:'CAD',value:Math.max(0,num(h.value)),inc:h.inc!==false}));
+ const p={...d.plan,...o.plan};if(!FREQ[p.freq])p.freq='monthly';for(const k of['amount','step','ret','cashRet','infl'])p[k]=num(p[k]);
+ const g={...d.goal,...o.goal};for(const k of['target','spend','wr'])g[k]=num(g[k]);
+ const history=(Array.isArray(o.history)?o.history:[]).map(s=>({date:String(s.date),total:num(s.total),inv:num(s.inv),cash:num(s.cash)}));
+ return{v:1,demo:!!o.demo,display:o.display==='CAD'||fx[o.display]?o.display:'CAD',fx,fxDate:String(o.fxDate||''),accounts,holdings,plan:p,goal:g,history};
+}
+let S,storeOK=true,edit={h:null,a:null},horizon=20,armed=null,msg='';
+try{const raw=localStorage.getItem(KEY);S=raw?clean(JSON.parse(raw)):demo()}catch(e){S=demo();storeOK=false}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));storeOK=true}catch(e){storeOK=false}}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rate=c=>c==='CAD'?1:S.fx[c];
+const fmt=(cad,c=S.display)=>new Intl.NumberFormat('en-CA',{style:'currency',currency:c,currencyDisplay:'code',maximumFractionDigits:0}).format(cad/rate(c));
+const short=v=>{const x=v/rate(S.display);return x>=1e6?(x/1e6).toFixed(1)+'M':x>=1e3?Math.round(x/1e3)+'K':Math.round(x)};
+function sums(){const t={total:0,inv:0,cash:0,other:0,fi:0,fiInv:0,fiCash:0,fiOther:0};
+ for(const h of S.holdings){const v=h.value*rate(h.ccy),k=h.cls===CASH?'cash':h.cls===OTHER?'other':'inv';t.total+=v;t[k]+=v;
+  if(h.inc){t.fi+=v;t[k==='cash'?'fiCash':k==='other'?'fiOther':'fiInv']+=v}}
+ return t}
+/* monthly simulation; contributions go to investments, other assets stay flat */
+function simulate(ret,months=720){const t=sums(),p=S.plan,g=Math.pow(1+Math.max(ret,-99)/100,1/12),gc=Math.pow(1+Math.max(p.cashRet,-99)/100,1/12);
+ let inv=t.fiInv,cash=t.fiCash,paid=t.fi;const out=[{m:0,v:t.fi,paid}];
+ for(let m=1;m<=months;m++){const c=p.amount*FREQ[p.freq][1]/12*Math.pow(1+p.step/100,Math.floor((m-1)/12));
+  inv=inv*g+c;cash*=gc;paid+=c;out.push({m,v:inv+cash+t.fiOther,paid})}
+ return out}
+const deflate=(v,m)=>S.goal.real?v/Math.pow(1+S.plan.infl/100,m/12):v;
+function eta(ret){if(!(S.goal.target>0))return null;const s=simulate(ret);const i=s.findIndex(x=>deflate(x.v,x.m)>=S.goal.target);return i<0?null:i}
+function etaText(m){if(m===null)return'60 年內未達標';if(m===0)return'已經達標';const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+m);
+ return d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月（約 '+(m/12).toFixed(1)+' 年後）'}
+
+const opt=(list,sel)=>list.map(([v,l])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(l)}</option>`).join('');
+const inp=(id,label,val,type='number',extra='')=>`<label>${label}<input id="${id}" type="${type}" ${type==='number'?'step="any" inputmode="decimal"':''} value="${esc(val)}" ${extra}></label>`;
+const delBtn=(act,id)=>`<button class="sm del" data-act="${act}" data-id="${esc(id)}">${armed===act+id?'再按確認刪除':'刪除'}</button>`;
+
+function breakdown(title,rows,total){return`<section class="card"><h2>${title}</h2>${rows.length?rows.map(([n,v])=>`<div><div class="row between"><span>${esc(n)}</span><span>${fmt(v)} · ${total?(v/total*100).toFixed(1):0}%</span></div><div class="bar"><i style="width:${total?v/total*100:0}%"></i></div></div>`).join(''):'<div class="mute">未有資料</div>'}</section>`}
+const group=f=>{const m=new Map();for(const h of S.holdings){const k=f(h);m.set(k,(m.get(k)||0)+h.value*rate(h.ccy))}return[...m].sort((a,b)=>b[1]-a[1])};
+
+const VIEWS={
+overview(){const t=sums(),gap=Math.max(0,S.goal.target-t.fi),pc=S.goal.target>0?Math.min(100,t.fi/S.goal.target*100):0;
+ const tile=(l,v,s='')=>`<div><div class="mute">${l}</div><div class="big">${v}</div><div class="mute">${s}</div></div>`;
+ const h=S.history;
+ return`<section class="hero">${tile('總資產',fmt(t.total),['CAD','USD','HKD'].filter(c=>c!==S.display).map(c=>fmt(t.total,c)).join(' · '))}${tile('投資資產',fmt(t.inv),'ETF、股票、基金')}${tile('現金',fmt(t.cash),'包括貨幣市場')}${tile('距離目標',fmt(gap),'目標 '+fmt(S.goal.target))}</section>
+ <section class="card"><div class="row between"><h2>目標進度 ${pc.toFixed(1)}%</h2><span>預計達標：<b>${etaText(eta(S.plan.ret))}</b></span></div><div class="bar"><i style="width:${pc}%"></i></div></section>
+ ${breakdown('按帳戶',group(x=>(S.accounts.find(a=>a.id===x.acc)||{}).name||'未分類'),t.total)}
+ ${breakdown('按資產類別',group(x=>x.cls),t.total)}
+ ${breakdown('按貨幣',group(x=>x.ccy),t.total)}
+ <section class="card"><div class="row between"><h2>每月紀錄</h2><button class="pri" data-act="snap">記錄今日總值</button></div>
+ ${h.length?`<div class="scroll"><table><tr><th>日期</th><th>總資產</th><th>變化</th><th></th></tr>${h.map((s,i)=>`<tr><td>${esc(s.date)}</td><td>${fmt(s.total)}</td><td>${i?(s.total>=h[i-1].total?'+':'−')+fmt(Math.abs(s.total-h[i-1].total)):'—'}</td><td>${delBtn('delSnap',s.date)}</td></tr>`).reverse().join('')}</table></div><div class="mute">變化包括新供款同匯率變動，唔等於投資回報。</div>`:'<div class="mute">每月更新市值後按一下，就會累積你嘅實際財富紀錄。同一日再按會覆蓋。</div>'}</section>`},
+holdings(){const e=S.holdings.find(x=>x.id===edit.h)||{name:'',cls:'ETF',ccy:'CAD',value:'',inc:true,acc:(S.accounts[0]||{}).id};
+ const ccys=['CAD',...Object.keys(S.fx)].map(c=>[c,c]);
+ return`<section class="card" id="hform"><h2>${edit.h?'修改持倉':'新增持倉'}</h2>${S.accounts.length?`<form data-form="holding" class="form">
+ <label>帳戶<select id="f-acc">${opt(S.accounts.map(a=>[a.id,a.name]),e.acc)}</select></label>
+ ${inp('f-name','名稱／代號',e.name,'text','required placeholder="例如股票代號"')}
+ <label>類別<select id="f-cls">${opt(CLASSES.map(c=>[c,c]),e.cls)}</select></label>
+ <label>貨幣<select id="f-ccy">${opt(ccys,e.ccy)}</select></label>
+ ${inp('f-value','現時市值（原幣）',e.value,'number','required min="0"')}
+ <label class="ck"><input type="checkbox" id="f-inc" ${e.inc?'checked':''}>計入目標同預測</label>
+ <button class="pri">${edit.h?'儲存修改':'新增持倉'}</button>${edit.h?'<button type="button" data-act="cancel">取消</button>':''}</form>`:'<div class="mute">請先喺下面新增一個帳戶。</div>'}</section>
+ ${S.accounts.map(a=>{const hs=S.holdings.filter(h=>h.acc===a.id);return`<section class="card">
+ ${edit.a===a.id?`<form data-form="rename" class="row"><input id="f-rename" value="${esc(a.name)}" required aria-label="帳戶名稱"><button class="pri sm">儲存</button></form>`:`<div class="row between"><h3>${esc(a.name)} · ${fmt(hs.reduce((s,h)=>s+h.value*rate(h.ccy),0))}</h3><div class="row"><button class="sm" data-act="editA" data-id="${esc(a.id)}">改名</button>${delBtn('delA',a.id)}</div></div>`}
+ ${armed==='delA'+a.id&&hs.length?`<div class="mute">會連同 ${hs.length} 項持倉一齊刪除。</div>`:''}
+ ${hs.length?`<div class="scroll"><table><tr><th>持倉</th><th>原幣市值</th><th>${S.display}</th><th></th></tr>${hs.map(h=>`<tr><td>${esc(h.name)}<div class="mute">${esc(h.cls)}${h.inc?'':' · 不計入目標'}</div></td><td>${fmt(h.value*rate(h.ccy),h.ccy)}</td><td>${fmt(h.value*rate(h.ccy))}</td><td><button class="sm" data-act="editH" data-id="${esc(h.id)}">修改</button> ${delBtn('delH',h.id)}</td></tr>`).join('')}</table></div>`:'<div class="mute">未有持倉</div>'}</section>`}).join('')}
+ <section class="card"><h2>新增帳戶</h2><form data-form="account" class="row"><input id="f-aname" required placeholder="例如 TFSA、Wise" aria-label="帳戶名稱"><button class="pri">新增帳戶</button></form></section>
+ <section class="card"><h2>匯率（1 單位外幣 = ? CAD）</h2><form data-form="fx" class="form">${Object.entries(S.fx).map(([c,v])=>inp('fx-'+c,c,v,'number','required min="0.000001"')).join('')}
+ ${inp('fx-new','新增貨幣代號（選填）','','text','maxlength="3" placeholder="例如 GBP"')}${inp('fx-rate','新貨幣匯率','')}<button class="pri">更新匯率</button></form><div class="mute">匯率日期：${esc(S.fxDate||'未記錄')}。預設值係加拿大央行 2026-12-22 參考匯率，唔會自動更新。</div></section>`},
+plan(){const p=S.plan,yr=p.amount*FREQ[p.freq][1];
+ return`<section class="card"><h2>供款計劃（金額以 CAD 計）</h2><form data-form="plan" class="form">
+ ${inp('p-amount','每期投入 CAD',p.amount)}<label>頻率<select id="p-freq">${opt(Object.entries(FREQ).map(([k,v])=>[k,v[0]]),p.freq)}</select></label>
+ ${inp('p-step','每年供款增幅 %',p.step)}${inp('p-ret','投資預期年回報 %',p.ret)}${inp('p-cashRet','現金預期年利率 %',p.cashRet)}${inp('p-infl','通脹假設 %',p.infl)}<button class="pri">儲存假設</button></form></section>
+ <section class="hero"><div><div class="mute">第一年供款</div><div class="big">${fmt(yr)}</div></div><div><div class="mute">平均每月</div><div class="big">${fmt(yr/12)}</div></div><div><div class="mute">第 10 年供款</div><div class="big">${fmt(yr*Math.pow(1+p.step/100,9))}</div></div></section>
+ <div class="mute">模擬假設所有新供款都投入投資資產；「其他資產」保持不變。</div>`},
+growth(){const r=S.plan.ret,n=horizon*12,series=[['保守 '+(r-2)+'%',r-2,'var(--gold)'],['基本 '+r+'%',r,'var(--accent)'],['樂觀 '+(r+2)+'%',r+2,'var(--blue)']].map(([l,x,c])=>({l,c,d:simulate(x,240)}));
+ return`<section class="card"><div class="row between"><h2>未來 ${horizon} 年</h2><div class="seg">${[5,10,20].map(y=>`<button data-act="hz" data-id="${y}" aria-pressed="${y===horizon}">${y} 年</button>`).join('')}</div></div>
+ ${chart(series,n)}<div class="row mute">${series.map(s=>`<span><b style="color:${s.c}">━</b> ${s.l}</span>`).join('')}<span>┄ 累計本金</span><span>┄ <b style="color:var(--bad)">目標</b></span></div>
+ <div id="tip" class="mute" aria-live="polite">喺圖上移動或者點一下，睇某一年嘅數值。</div>
+ ${S.goal.real?'<div class="mute">金額已折算為今日購買力。</div>':''}</section>
+ <section class="card"><h2>里程碑</h2><div class="scroll"><table><tr><th>情景</th><th>5 年</th><th>10 年</th><th>20 年</th></tr>${series.map(s=>`<tr><td>${s.l}</td>${[60,120,240].map(m=>`<td>${S.display} ${short(deflate(s.d[m].v,m))}</td>`).join('')}</tr>`).join('')}<tr><td>累計本金</td>${[60,120,240].map(m=>`<td>${S.display} ${short(deflate(series[1].d[m].paid,m))}</td>`).join('')}</tr></table></div></section>`},
+fire(){const g=S.goal,r=S.plan.ret,suggest=g.wr>0?g.spend/(g.wr/100):0;
+ return`<section class="card"><h2>目標資產</h2><form data-form="goal" class="form">${inp('g-target','目標資產 CAD',g.target,'number','min="0"')}<label class="ck"><input type="checkbox" id="g-real" ${g.real?'checked':''}>目標以今日購買力計（扣通脹）</label><button class="pri">儲存目標</button></form></section>
+ <section class="card"><div class="mute">按現時假設預計達標</div><div class="big">${etaText(eta(r))}</div>
+ <div class="scroll"><table><tr><th>年回報</th><th>預計達標</th></tr>${[r-2,r,r+2].map(x=>`<tr><td>${x}%</td><td>${etaText(eta(x))}</td></tr>`).join('')}</table></div></section>
+ <section class="card"><h2>由生活開支推算目標</h2><form data-form="spend" class="form">${inp('g-spend','退休後每年開支 CAD',g.spend,'number','min="0"')}${inp('g-wr','每年提取率 %',g.wr,'number','min="0.1"')}<button>計算並套用為目標</button></form>
+ <div>建議目標：<b>${fmt(suggest)}</b></div><div class="mute">開支用今日價錢填，套用後會自動勾選「今日購買力」。4% 只係常見粗略法則，未計稅同政府退休金。</div></section>`},
+backup(){return`<section class="card"><h2>匯出備份</h2><div class="row"><button class="pri" data-act="export">下載 JSON</button><button data-act="copy">複製 JSON</button></div><div class="mute">下載唔到就用下面文字框，全選複製，貼去記事本儲存。備份包含你嘅資產金額，請放喺安全地方。</div><textarea id="out" readonly aria-label="備份內容">${esc(JSON.stringify(S))}</textarea></section>
+ <section class="card"><h2>匯入備份</h2><input type="file" id="file" accept=".json,application/json"><textarea id="in" placeholder="或者將 JSON 貼喺度" aria-label="貼上備份"></textarea><div class="row"><button class="pri" data-act="import">匯入並取代現有資料</button></div></section>
+ <section class="card"><h2>重新開始</h2><div class="row"><button class="del" data-act="wipe">${armed==='wipe'?'再按確認清空':'清空所有資料'}</button></div></section>`}
+};
+
+let chartData=null;
+function chart(series,n){const W=Math.min(600,Math.max(320,document.documentElement.clientWidth-66)),H=300,L=46,R=8,T=10,B=22;
+ const paid=series[1].d,all=[...series.flatMap(s=>s.d.slice(0,n+1).map(x=>deflate(x.v,x.m))),...paid.slice(0,n+1).map(x=>deflate(x.paid,x.m))];
+ const max=(Math.max(...all,S.goal.target)||1)*1.05,min=Math.min(0,...all);
+ const X=m=>L+(W-L-R)*m/n,Y=v=>T+(H-T-B)*(1-(v-min)/(max-min));
+ const path=(d,k)=>d.slice(0,n+1).map((p,i)=>(i?'L':'M')+X(p.m).toFixed(1)+' '+Y(deflate(p[k],p.m)).toFixed(1)).join('');
+ chartData={series,n,X,L,R,W};
+ let o=`<svg id="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="財富增長預測圖">`;
+ for(let i=0;i<=4;i++){const v=min+(max-min)*i/4;o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${short(v)}</text>`}
+ for(let y=0;y<=horizon;y+=horizon/5)o+=`<text x="${X(y*12)}" y="${H-5}" text-anchor="${y===horizon?'end':'middle'}">${new Date().getFullYear()+y}</text>`;
+ if(S.goal.target>0)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(S.goal.target)}" y2="${Y(S.goal.target)}" stroke="var(--bad)" stroke-dasharray="6 4"/>`;
+ o+=`<path d="${path(paid,'paid')}" fill="none" stroke="var(--mute)" stroke-dasharray="3 3"/>`;
+ for(const s of series)o+=`<path d="${path(s.d,'v')}" fill="none" stroke="${s.c}" stroke-width="2.5"/>`;
+ return o+`<line id="cursor" y1="${T}" y2="${H-B}" stroke="var(--fg)" opacity="0"/></svg>`}
+function hover(ev){const svg=ev.target.closest&&ev.target.closest('#chart');if(!svg)return;const c=chartData,b=svg.getBoundingClientRect();
+ const x=(ev.clientX-b.left)/b.width*c.W,m=Math.max(0,Math.min(c.n,Math.round((x-c.L)/(c.W-c.L-c.R)*c.n)));
+ const cur=svg.querySelector('#cursor');cur.setAttribute('x1',c.X(m));cur.setAttribute('x2',c.X(m));cur.setAttribute('opacity','.4');
+ document.getElementById('tip').textContent=(m/12).toFixed(1)+' 年後：'+c.series.map(s=>s.l+' '+fmt(deflate(s.d[m].v,m))).join(' ｜ ')}
+
+const tab=()=>TABS[location.hash.slice(1)]?location.hash.slice(1):'overview';
+const $=id=>document.getElementById(id);
+function render(){
+ $('ccy').innerHTML=['CAD','HKD','USD'].map(c=>`<button data-act="ccy" data-id="${c}" aria-pressed="${S.display===c}">${c}</button>`).join('');
+ $('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<a href="#${k}" class="${tab()===k?'on':''}">${v}</a>`).join('');
+ let b='';
+ if(S.demo)b+='<div class="note"><span>而家顯示嘅係<b>範例數字</b>，唔係你嘅資產。</span><button class="sm" data-act="start">清除範例，開始輸入</button></div>';
+ if(!storeOK)b+='<div class="note">呢個瀏覽器暫時儲存唔到資料。離開前請去「備份」匯出 JSON。</div>';
+ if(msg)b+=`<div class="note" role="status">${esc(msg)}</div>`;
+ $('banner').innerHTML=b;$('main').innerHTML=VIEWS[tab()]();
+}
+function commit(m=''){msg=m;armed=null;save();render()}
+document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target.dataset.form,v=id=>$(id).value.trim();
+ if(f==='holding'){const h={id:edit.h||uid(),acc:v('f-acc'),name:v('f-name'),cls:v('f-cls'),ccy:v('f-ccy'),value:Math.max(0,num(v('f-value'))),inc:$('f-inc').checked};
+  if(!h.name)return;const i=S.holdings.findIndex(x=>x.id===h.id);i<0?S.holdings.push(h):S.holdings[i]=h;edit.h=null;commit('已儲存 '+h.name)}
+ else if(f==='account'){if(v('f-aname')){S.accounts.push({id:uid(),name:v('f-aname')});commit('已新增帳戶')}}
+ else if(f==='rename'){const a=S.accounts.find(x=>x.id===edit.a);if(a&&v('f-rename'))a.name=v('f-rename');edit.a=null;commit()}
+ else if(f==='fx'){for(const c of Object.keys(S.fx))if(num(v('fx-'+c))>0)S.fx[c]=num(v('fx-'+c));
+  const c=v('fx-new').toUpperCase();if(/^[A-Z]{3}$/.test(c)&&c!=='CAD'&&num(v('fx-rate'))>0)S.fx[c]=num(v('fx-rate'));S.fxDate=today();commit('匯率已更新')}
+ else if(f==='plan'){S.plan.freq=v('p-freq');for(const k of['amount','step','ret','cashRet','infl'])S.plan[k]=num(v('p-'+k));commit('假設已儲存')}
+ else if(f==='goal'){S.goal.target=Math.max(0,num(v('g-target')));S.goal.real=$('g-real').checked;commit('目標已儲存')}
+ else if(f==='spend'){S.goal.spend=num(v('g-spend'));S.goal.wr=num(v('g-wr'));if(S.goal.wr>0){S.goal.target=Math.round(S.goal.spend/(S.goal.wr/100));S.goal.real=true}commit('已套用為目標')}
+});
+document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+ if(['delH','delA','delSnap','wipe','start'].includes(a)&&a!=='start'){const k=a==='wipe'?'wipe':a+id;if(armed!==k){armed=k;render();return}}
+ if(a==='ccy'){S.display=id;commit()}
+ else if(a==='hz'){horizon=+id;render()}
+ else if(a==='start'||a==='wipe'){const d=demo();S={...d,demo:false,fx:S.fx,fxDate:S.fxDate,holdings:[],history:[]};if(a==='wipe')S=d,S.demo=false,S.holdings=[],S.history=[];edit={h:null,a:null};location.hash='holdings';commit('已清空，請逐個帳戶輸入資產。供款同目標假設記得改成你自己嘅。')}
+ else if(a==='editH'){edit.h=id;msg='';render();$('hform').scrollIntoView({behavior:'smooth'})}
+ else if(a==='editA'){edit.a=id;render()}
+ else if(a==='cancel'){edit.h=null;render()}
+ else if(a==='delH'){S.holdings=S.holdings.filter(x=>x.id!==id);if(edit.h===id)edit.h=null;commit('已刪除')}
+ else if(a==='delA'){S.accounts=S.accounts.filter(x=>x.id!==id);S.holdings=S.holdings.filter(x=>x.acc!==id);edit={h:null,a:null};commit('帳戶已刪除')}
+ else if(a==='delSnap'){S.history=S.history.filter(x=>x.date!==id);commit()}
+ else if(a==='snap'){if(S.demo){msg='請先清除範例，再記錄真實數字。';render();return}const t=sums(),d=today();S.history=S.history.filter(x=>x.date!==d);S.history.push({date:d,total:t.total,inv:t.inv,cash:t.cash});S.history.sort((x,y)=>x.date.localeCompare(y.date));commit('已記錄 '+d)}
+ else if(a==='copy'){try{await navigator.clipboard.writeText(JSON.stringify(S));msg='已複製 JSON';render()}catch(e){$('out').select();msg=''}}
+ else if(a==='export'){const dl=await window.claude?.use?.('downloads');if(!dl){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));l.download='wealth-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();return}
+  try{await dl.save({filename:'wealth-backup-'+today()+'.json',data:JSON.stringify(S,null,2)})}catch(e){msg='下載未完成，可以改用「複製 JSON」。';render()}}
+ else if(a==='import'){try{S=clean(JSON.parse($('in').value));edit={h:null,a:null};commit('匯入成功')}catch(e){msg='匯入失敗：內容唔係有效嘅備份 JSON。原有資料冇改動。';render()}}
+});
+document.addEventListener('change',async ev=>{if(ev.target.id==='file'&&ev.target.files[0]){$('in').value=await ev.target.files[0].text()}});
+document.addEventListener('pointermove',hover);document.addEventListener('pointerdown',hover);
+addEventListener('hashchange',()=>{msg='';armed=null;render()});
+render();
+</script>
+
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js')</script>
+</body></html>

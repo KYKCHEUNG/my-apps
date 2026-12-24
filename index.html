@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Apps">
+<style>:root{padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}body{margin:0}</style>
+</head><body>
+<title>My Apps</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}
+main{max-width:640px;margin:0 auto;padding:24px 16px;display:grid;gap:12px}
+a{display:block;padding:18px;border:1px solid GrayText;border-radius:12px;color:inherit;text-decoration:none}small{display:block;opacity:.7}</style>
+<main><h1>My Apps</h1>
+<!-- 加新 app：複製下面一行，改資料夾名同標題 -->
+<a href="wealth/"><b>Wealth Command Center</b><small>資產、供款、增長預測</small></a>
+</main>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body></html>

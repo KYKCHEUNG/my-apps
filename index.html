@@ -9,14 +9,23 @@
 <style>:root{padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}body{margin:0}</style>
 </head><body>
 <title>My Apps</title>
-<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}
-main{max-width:640px;margin:0 auto;padding:24px 16px;display:grid;gap:12px}
-a{display:block;padding:18px;border:1px solid GrayText;border-radius:12px;color:inherit;text-decoration:none}small{display:block;opacity:.7}</style>
-<main><h1>My Apps</h1>
-<!-- 加新 app：複製下面一行，改資料夾名同標題 -->
-<a href="life/"><b>Life in Weeks</b><small>人生週數圖、日子計算</small></a>
-<a href="wealth/"><b>Wealth Command Center</b><small>資產、供款、增長預測</small></a>
+<style>
+:root{--bg:#eef2f1;--card:#fff;--fg:#13231f;--mute:#5d716b;--line:#dde6e3;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1715;--card:#17261f;--fg:#e4efeb;--mute:#93aaa3;--line:#263a33}}
+body{font:16px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:520px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:14px}
+header{margin-bottom:10px}h1{margin:0;font-size:2.1rem;letter-spacing:-.02em}#d{color:var(--mute);font-size:.9rem}
+a{display:flex;align-items:center;gap:16px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:20px;color:inherit;text-decoration:none;box-shadow:0 6px 18px #0000000d}
+a:active{transform:scale(.98)}a i{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--c)}
+a svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+a div{flex:1;min-width:0}b{display:block}small{color:var(--mute)}a>span{color:var(--mute);font-size:1.5rem}
+</style>
+<main><header><div id="d"></div><h1>My Apps</h1></header>
+<!-- 加新 app：複製下面一行，改資料夾名、顏色同標題 -->
+<a href="wealth/"><i style="--c:#0b6e5f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V13M10 19V9M16 19V5M3 21h18"/></svg></i><div><b>Wealth Command Center</b><small>資產、供款、增長預測</small></div><span aria-hidden="true">›</span></a>
+<a href="life/"><i style="--c:#5a4fb0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5M8 14h.01M12 14h.01M16 14h.01"/></svg></i><div><b>Life in Weeks</b><small>人生週數圖、日子計算</small></div><span aria-hidden="true">›</span></a>
 </main>
+<script>document.getElementById('d').textContent=new Date().toLocaleDateString('zh-HK',{month:'long',day:'numeric',weekday:'long'})</script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 <script>document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine)location.reload()})</script>
 </body></html>

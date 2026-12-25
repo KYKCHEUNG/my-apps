@@ -204,7 +204,10 @@ const tab=()=>TABS[location.hash.slice(1)]?location.hash.slice(1):'overview';
 const $=id=>document.getElementById(id);
 function render(){
  if(locked){$('ccy').innerHTML='';$('nav').innerHTML='';$('banner').innerHTML=msg?`<div class="note" role="alert">${esc(msg)}</div>`:'';
-  $('main').innerHTML=`<section class="card"><h2>已鎖上</h2><form data-form="unlock" class="form">${inp('pw','密碼','','password','required autocomplete="current-password"')}<button class="pri">解鎖</button></form></section>`;return}
+  $('main').innerHTML=`<section class="card"><h2>已鎖上</h2><form data-form="unlock" class="form">${inp('pw','密碼','','password','required autocomplete="current-password"')}<button class="pri">解鎖</button></form></section>
+  <details class="card"><summary>忘記密碼？重新開始</summary><p>密碼冇得救返。重新開始會<b>永久刪除</b>呢部裝置上 Command Center 嘅資料。</p>
+  <p class="mute">如果有機會記返起密碼，先複製加密資料，貼去記事本留低；日後可以喺「備份」匯入。</p><div class="row"><button type="button" data-act="copyLocked">複製加密資料</button></div><textarea id="blob" readonly aria-label="加密資料">${esc(JSON.stringify(locked))}</textarea>
+  <div class="row"><button type="button" class="del" data-act="forgot">${armed==='forgot'?'再按一次確認，資料會永久刪除':'刪除並重新開始'}</button></div></details>`;return}
  $('ccy').innerHTML=['CAD','HKD','USD'].map(c=>`<button data-act="ccy" data-id="${c}" aria-pressed="${S.display===c}">${c}</button>`).join('');
  $('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<a href="#${k}" class="${tab()===k?'on':''}">${v}</a>`).join('');
  let b='';
@@ -232,7 +235,9 @@ document.addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.tar
 });
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
  if(['delH','delA','delSnap','wipe','start'].includes(a)&&a!=='start'){const k=a==='wipe'?'wipe':a+id;if(armed!==k){armed=k;render();return}}
- if(a==='ccy'){S.display=id;commit()}
+ if(a==='forgot'){if(armed!=='forgot'){armed='forgot';render();document.querySelector('details').open=true;return}
+  armed=null;locked=null;vault=null;sealed='';S={...demo(),demo:false,holdings:[],history:[]};edit={h:null,a:null};await save();location.hash='backup';msg='已重新開始。有備份可以喺下面匯入，亦可以重新設定密碼。';render()}
+ else if(a==='ccy'){S.display=id;commit()}
  else if(a==='hz'){horizon=+id;render()}
  else if(a==='start'||a==='wipe'){const d=demo();S={...d,demo:false,fx:S.fx,fxDate:S.fxDate,holdings:[],history:[]};if(a==='wipe')S=d,S.demo=false,S.holdings=[],S.history=[];edit={h:null,a:null};location.hash='holdings';commit('已清空，請逐個帳戶輸入資產。供款同目標假設記得改成你自己嘅。')}
  else if(a==='editH'){edit.h=id;msg='';render();$('hform').scrollIntoView({behavior:'smooth'})}
@@ -243,6 +248,7 @@ document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-a
  else if(a==='delSnap'){S.history=S.history.filter(x=>x.date!==id);commit()}
  else if(a==='snap'){if(S.demo){msg='請先清除範例，再記錄真實數字。';render();return}const t=sums(),d=today();S.history=S.history.filter(x=>x.date!==d);S.history.push({date:d,total:t.total,inv:t.inv,cash:t.cash});S.history.sort((x,y)=>x.date.localeCompare(y.date));commit('已記錄 '+d)}
  else if(a==='lock'){await queue;location.reload()}
+ else if(a==='copyLocked'){const t=$('blob');try{await navigator.clipboard.writeText(t.value);el.textContent='已複製'}catch(e){t.select()}}
  else if(a==='copy'){try{await queue;await navigator.clipboard.writeText(backupText());msg='已複製 JSON';render()}catch(e){$('out').select();msg=''}}
  else if(a==='export'){await queue;const dl=null;if(!dl){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));l.download='wealth-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();return}
   try{await dl.save({filename:'wealth-backup-'+today()+'.json',data:JSON.stringify(S,null,2)})}catch(e){msg='下載未完成，可以改用「複製 JSON」。';render()}}

@@ -9,10 +9,11 @@
 body{margin:0;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
 main{max-width:640px;margin:0 auto;padding-block:20px;display:flex;flex-direction:column;gap:14px}h1{margin:0}a{color:var(--on)}
 form{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;font-size:13px}input,button{font:inherit;padding:7px}
-.s{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.s b{display:block;font-size:1.3rem;font-variant-numeric:tabular-nums}small{opacity:.7}canvas{width:100%}</style></head><body><main>
+.s{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.s b{display:block;font-size:1.3rem;font-variant-numeric:tabular-nums}small{opacity:.7}canvas{width:100%}.k{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}.k i{display:inline-block;width:10px;height:10px;margin-right:5px}</style></head><body><main>
 <a href="../">← My Apps</a><h1>Life in Weeks</h1>
 <form id="f"><label>出生日期<input type="date" id="dob" required></label><label>預期壽命（歲）<input type="number" id="yrs" min="1" max="120" value="90" required></label><button>儲存</button><button type="button" id="clr">清除</button></form>
-<div class="s" id="s"></div><canvas id="c" role="img" aria-label="人生週數圖"></canvas>
+<div class="s" id="s"></div><div class="k"><span><i style="background:var(--on)"></i>60 歲前已過</span><span><i style="background:var(--off)"></i>60 歲前未過</span><span><i style="background:#d9605855"></i>60 歲後（已過會深紅色）</span><span><i style="background:#e0a020"></i>今個星期</span></div>
+<canvas id="c" role="img" aria-label="人生週數圖"></canvas>
 <small>每一格係一星期，每一行係一年（由生日起計）。資料只存喺呢部裝置。</small></main>
 <script>
 const K='life-v1',$=id=>document.getElementById(id);let D=null;
@@ -25,10 +26,10 @@ function draw(){
  let age=n.getFullYear()-y;if(utc(y+age,m-1,d)>now)age--;
  const wk=Math.min(51,Math.floor((now-utc(y+age,m-1,d))/6048e5)),lived=age*52+wk,total=D.yrs*52;
  const days=Math.max(0,Math.floor((now-born)/864e5)),left=Math.max(0,Math.ceil((end-now)/864e5));
- $('s').innerHTML=[['已過日子',days],['剩餘日子',left],['已用',Math.min(100,(now-born)/(end-born)*100).toFixed(1)+'%']].map(([l,v])=>'<div><small>'+l+'</small><b>'+v.toLocaleString()+'</b></div>').join('');
+ $('s').innerHTML=[['已過日子',days],['剩餘日子',left],['黃金日子（60 歲前）',Math.max(0,Math.ceil((utc(y+60,m-1,d)-now)/864e5))],['已用',Math.min(100,(now-born)/(end-born)*100).toFixed(1)+'%']].map(([l,v])=>'<div><small>'+l+'</small><b>'+v.toLocaleString()+'</b></div>').join('');
  const W=c.clientWidth||320,cell=W/52,H=cell*D.yrs,r=devicePixelRatio||1;c.width=W*r;c.height=H*r;
  const x=c.getContext('2d'),st=getComputedStyle(document.documentElement),on=st.getPropertyValue('--on'),off=st.getPropertyValue('--off');x.scale(r,r);
- for(let i=0;i<total;i++){x.fillStyle=i<lived?on:i===lived?'#e0a020':off;x.fillRect(i%52*cell,Math.floor(i/52)*cell,cell*.8,cell*.8)}
+ for(let i=0;i<total;i++){x.fillStyle=i===lived?'#e0a020':i<60*52?(i<lived?on:off):(i<lived?'#c2453d':'#d9605855');x.fillRect(i%52*cell,Math.floor(i/52)*cell,cell*.8,cell*.8)}
 }
 $('f').onsubmit=e=>{e.preventDefault();D={dob:$('dob').value,yrs:Math.min(120,Math.max(1,Math.round(+$('yrs').value)))};try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('儲存唔到')}draw()};
 $('clr').onclick=()=>{D=null;try{localStorage.removeItem(K)}catch(e){}$('dob').value='';draw()};

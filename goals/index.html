@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Goals</title>
+<link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--fg:#13231f;--mute:#5d716b;--line:#dde6e3;--acc:#0b6e5f;--on:#fff;--bad:#a9322b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1715;--card:#17261f;--fg:#e4efeb;--mute:#93aaa3;--line:#2b403a;--acc:#4cc3ab;--on:#06201a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding-block:20px 40px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0}h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere}a{color:var(--acc)}small{color:var(--mute)}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+details{display:block}summary{cursor:pointer;font-weight:600}
+input,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0}
+button{cursor:pointer}.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}.del{color:var(--bad)}
+.ic{border:0;background:none;padding:4px 7px}textarea{width:100%;height:90px;font-size:12px}
+.r{display:flex;gap:8px;align-items:center}.r>.g{flex:1;min-width:0;overflow-wrap:anywhere}.w{flex-wrap:wrap}
+form{display:flex;flex-direction:column;gap:8px}label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acc)}.done{text-decoration:line-through;color:var(--mute)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.late{color:var(--bad)}
+</style></head><body><main>
+<a href="../">← My Apps</a><h1>My Goals</h1><div id="app" style="display:flex;flex-direction:column;gap:14px"></div>
+<details><summary>新增目標</summary><form id="ng"><label>目標<input name="title" required></label><label>點解重要（提醒自己）<input name="why"></label><label>目標日期（選填）<input type="date" name="due"></label><button class="pri">新增目標</button></form></details>
+<details><summary>備份</summary><p><small>資料只存喺呢部裝置，冇加密。定期複製備份。</small></p><textarea id="bk" aria-label="備份內容"></textarea><div class="r w"><button id="cp">複製備份</button><button id="im">由上面文字匯入（取代現有）</button></div><small id="bm"></small></details>
+</main><script>
+const K='goals-v1',$=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function clean(o){if(!o||!Array.isArray(o.goals))throw 0;const t=x=>String(x??'');
+ return{goals:o.goals.map(g=>({id:uid(),title:t(g.title),why:t(g.why),due:t(g.due),tasks:(g.tasks||[]).map(k=>({id:uid(),text:t(k.text),due:t(k.due),done:t(k.done),focus:!!k.focus}))}))}}
+let S={goals:[]},edit=null,armed=null,warn='';
+try{const r=localStorage.getItem(K);if(r)S=clean(JSON.parse(r))}catch(e){warn='讀取唔到舊資料。'}
+function save(){try{localStorage.setItem(K,JSON.stringify(S));warn=''}catch(e){warn='儲存唔到，請複製備份。'}}
+const find=id=>{for(const g of S.goals){if(g.id===id)return{g};const k=g.tasks.find(x=>x.id===id);if(k)return{g,k}}};
+const dueTxt=d=>d?`<small class="${d<day()?'late':''}">${d<day()?'過期 ':''}${esc(d)}</small>`:'';
+const delB=id=>`<button class="ic del" data-a="del" data-id="${id}" aria-label="刪除">${armed===id?'確認刪除？':'✕'}</button>`;
+function taskRow(g,k,sub){if(edit===k.id)return`<form class="ed" data-id="${k.id}"><input name="text" value="${esc(k.text)}" required aria-label="任務"><input type="date" name="due" value="${esc(k.due)}" aria-label="限期"><button class="pri">儲存</button></form>`;
+ return`<div class="r"><input type="checkbox" data-a="done" data-id="${k.id}" ${k.done?'checked':''} aria-label="完成"><div class="g"><div class="${k.done?'done':''}">${esc(k.text)}</div>${sub?`<small>${esc(g.title)}</small> `:''}${k.done?'':dueTxt(k.due)}</div>
+ <button class="ic" data-a="star" data-id="${k.id}" aria-pressed="${k.focus}" aria-label="設為焦點">${k.focus?'★':'☆'}</button>${sub?'':`<button class="ic" data-a="edit" data-id="${k.id}" aria-label="修改">✎</button>${delB(k.id)}`}</div>`}
+function render(){const all=S.goals.flatMap(g=>g.tasks.map(k=>[g,k])),focus=all.filter(([g,k])=>k.focus&&!k.done);
+ const w=new Date();w.setDate(w.getDate()-6);const week=all.filter(([g,k])=>k.done&&k.done>=day(w)).length;
+ let h=warn?`<section class="late">${warn}</section>`:'';
+ h+=`<section><h2>而家嘅焦點</h2>${focus.length?focus.map(([g,k])=>taskRow(g,k,true)).join(''):'<small>撳任務旁邊嘅 ☆，佢就會喺度出現。建議最多 3 個。</small>'}<small>過去 7 日完成咗 ${week} 個任務</small></section>`;
+ if(!S.goals.length)h+='<section><small>未有目標。喺下面「新增目標」開始。</small></section>';
+ for(const g of S.goals){const n=g.tasks.length,d=g.tasks.filter(k=>k.done).length,pc=n?Math.round(d/n*100):0;
+  h+='<section>'+(edit===g.id?`<form class="ed" data-id="${g.id}"><input name="title" value="${esc(g.title)}" required aria-label="目標"><input name="why" value="${esc(g.why)}" aria-label="點解重要"><input type="date" name="due" value="${esc(g.due)}" aria-label="目標日期"><button class="pri">儲存</button></form>`
+  :`<div class="r"><div class="g"><h2>${esc(g.title)}</h2>${g.why?`<small>${esc(g.why)}</small><br>`:''}${pc===100?'':dueTxt(g.due)}</div><button class="ic" data-a="edit" data-id="${g.id}" aria-label="修改">✎</button>${delB(g.id)}</div>`)
+  +`<div class="bar"><i style="width:${pc}%"></i></div><small>${d} / ${n} 完成 · ${pc}%${n&&d===n?' · 全部做晒 🎉':''}${!n?' · 拆第一個任務出嚟':''}</small>
+  ${[...g.tasks].sort((a,b)=>!!a.done-!!b.done).map(k=>taskRow(g,k)).join('')}
+  <form class="nt" data-id="${g.id}"><div class="r"><input class="g" name="text" placeholder="下一個可以做嘅任務" required aria-label="新任務"><button class="pri">加</button></div><label>限期（選填）<input type="date" name="due"></label></form></section>`}
+ $('app').innerHTML=h;$('bk').value=JSON.stringify(S)}
+function commit(){armed=null;save();render()}
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));for(const x in v)v[x]=v[x].trim();
+ if(f.id==='ng'){if(!v.title)return;S.goals.push({id:uid(),...v,tasks:[]});f.reset();f.closest('details').open=false}
+ else if(f.className==='nt'){if(!v.text)return;find(f.dataset.id).g.tasks.push({id:uid(),...v,done:'',focus:false})}
+ else{const r=find(f.dataset.id);Object.assign(r.k||r.g,v);edit=null}commit()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,r=find(id);
+ if(a==='edit'){edit=id;render()}
+ else if(a==='star'){r.k.focus=!r.k.focus;commit()}
+ else if(a==='done'){r.k.done=b.checked?day():'';commit()}
+ else if(a==='del'){if(armed!==id){armed=id;render();return}if(r.k)r.g.tasks=r.g.tasks.filter(x=>x!==r.k);else S.goals=S.goals.filter(x=>x!==r.g);commit()}});
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));$('bm').textContent='已複製'}catch(e){$('bk').select()}};
+$('im').onclick=()=>{try{S=clean(JSON.parse($('bk').value));commit();$('bm').textContent='匯入成功'}catch(e){$('bm').textContent='匯入失敗，內容唔係備份格式。'}};
+if(!S.goals.length)$('ng').closest('details').open=true;
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js');
+</script></body></html>

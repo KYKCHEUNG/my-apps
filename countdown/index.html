@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Countdown</title>
+<link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--fg:#13231f;--mute:#5d716b;--line:#dde6e3;--acc:#0b6e5f;--on:#fff;--bad:#a9322b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1715;--card:#17261f;--fg:#e4efeb;--mute:#93aaa3;--line:#2b403a;--acc:#4cc3ab;--on:#06201a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding-block:20px 40px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0}h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere}a{color:var(--acc)}small{color:var(--mute)}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+details{display:block}summary{cursor:pointer;font-weight:600}
+input,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0}
+button{cursor:pointer}.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}.del{color:var(--bad)}
+.ic{border:0;background:none;padding:4px 7px}textarea{width:100%;height:90px;font-size:12px}
+.r{display:flex;gap:8px;align-items:center}.r>.g{flex:1;min-width:0;overflow-wrap:anywhere}.w{flex-wrap:wrap}
+form{display:flex;flex-direction:column;gap:8px}label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acc)}.done{text-decoration:line-through;color:var(--mute)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.late{color:var(--bad)}
+
+.ev{padding:0}.ev+.ev{margin-top:-8px}.ev summary{display:flex;align-items:center;gap:8px;padding:12px 14px;list-style:none;font-weight:500}.ev summary::-webkit-details-marker{display:none}.ev summary .g{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ev summary small{width:2.4em;font-weight:400}.more{display:flex;flex-direction:column;gap:6px;padding:0 14px 10px}
+.n{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;text-align:right;color:var(--acc)}.past .n{color:var(--mute)}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+</style></head><body><main>
+<a href="../">← My Apps</a><h1>Countdown</h1><div id="app" style="display:flex;flex-direction:column;gap:14px"></div>
+<details id="add"><summary id="ft">新增日子</summary><form id="f">
+<label>名稱<input name="title" required></label>
+<label>類型<select name="type"><option value="once">一次性（過咗會變正數）</option><option value="yearly">每年重複（生日、紀念日）</option><option value="payday">出糧日（月中及月尾）</option></select></label>
+<label id="dl">日期<input type="date" name="date" required></label>
+<div class="r"><button class="pri">儲存</button><button type="button" id="cx" hidden>取消</button></div></form></details>
+<details><summary>額外假期（出糧日用）</summary><p><small>已自動避開週末、Family Day 同 Good Friday。公司有其他假期撞正 15 號或月尾，就喺度加（一行一個，例如 2027-09-30）。</small></p><textarea id="hol" aria-label="額外假期"></textarea><button id="hs">儲存假期</button></details>
+<details><summary>備份</summary><p><small>資料只存喺呢部裝置。</small></p><textarea id="bk" aria-label="備份內容"></textarea><div class="r w"><button id="cp">複製備份</button><button id="im">由上面文字匯入（取代現有）</button></div><small id="bm"></small></details>
+</main><script>
+const K='countdown-v1',$=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* all dates are UTC-midnight numbers so day differences are exact */
+const D=(y,m,d)=>Date.UTC(y,m,d),DAY=864e5;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return D(y,m-1,d)};
+const iso=t=>new Date(t).toISOString().slice(0,10);
+const show=t=>iso(t)+'（'+'日一二三四五六'[new Date(t).getUTCDay()]+'）';
+const today=()=>{const n=new Date();return D(n.getFullYear(),n.getMonth(),n.getDate())};
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return D(y,Math.floor(n/31)-1,n%31+1)}
+const familyDay=y=>D(y,1,1+(8-new Date(D(y,1,1)).getUTCDay())%7+14);
+function isOff(t){const w=new Date(t).getUTCDay(),y=new Date(t).getUTCFullYear();
+ return w===0||w===6||t===familyDay(y)||t===easter(y)-2*DAY||S.hol.includes(iso(t))}
+const prevBiz=t=>{while(isOff(t))t-=DAY;return t};
+function paydays(){const n=new Date(today()),y=n.getUTCFullYear(),m=n.getUTCMonth(),out=[];
+ for(let i=-2;i<=4;i++)out.push(prevBiz(D(y,m+i,15)),prevBiz(D(y,m+i+1,0)));return out}
+function yearly(s){const[,m,d]=s.split('-').map(Number),y=new Date(today()).getUTCFullYear();
+ const at=y=>D(y,m-1,Math.min(d,new Date(D(y,m,0)).getUTCDate()));return at(y)>=today()?at(y):at(y+1)}
+function info(e){const t=today();
+ if(e.type==='payday'){const p=paydays(),i=p.findIndex(x=>x>=t);return{at:p[i],n:(p[i]-t)/DAY,sub:'上次出糧 '+show(p[i-1])+'<br>之後：'+p.slice(i+1,i+4).map(show).join('、')}}
+ const at=e.type==='yearly'?yearly(e.date):parse(e.date);
+ return{at,n:(at-t)/DAY,sub:e.type==='yearly'?'每年 · 由 '+esc(e.date)+' 起':''}}
+function clean(o){if(!o||!Array.isArray(o.events))throw 0;
+ return{events:o.events.map(e=>({id:uid(),title:String(e.title??''),type:['once','yearly','payday'].includes(e.type)?e.type:'once',date:/^\d{4}-\d\d-\d\d$/.test(e.date)?e.date:''})).filter(e=>e.type==='payday'||e.date),
+ hol:(Array.isArray(o.hol)?o.hol:[]).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x))}}
+let S={events:[{id:'pay',title:'出糧日',type:'payday',date:''}],hol:[]},edit=null,armed=null,warn='';
+try{const r=localStorage.getItem(K);if(r)S=clean(JSON.parse(r))}catch(e){warn='讀取唔到舊資料。'}
+function save(){try{localStorage.setItem(K,JSON.stringify(S));warn=''}catch(e){warn='儲存唔到，請複製備份。'}}
+const open=new Set();
+function card([e,x]){const past=x.n<0;
+ return`<details class="ev${past?' past':''}" data-ev="${e.id}"${open.has(e.id)?' open':''}><summary><span class="g">${esc(e.title)}</span><b class="n">${x.n===0?'今日':Math.abs(x.n)}</b><small>${x.n===0?'':past?'日前':'日後'}</small></summary>
+ <div class="more"><small>${show(x.at)}</small>${x.sub?`<small>${x.sub}</small>`:''}<div class="r" style="justify-content:flex-end"><button class="ic" data-a="edit" data-id="${e.id}" aria-label="修改">✎</button><button class="ic del" data-a="del" data-id="${e.id}" aria-label="刪除">${armed===e.id?'確認刪除？':'✕'}</button></div></div></details>`}
+function render(){const all=S.events.map(e=>[e,info(e)]),up=all.filter(a=>a[1].n>=0).sort((a,b)=>a[1].n-b[1].n),past=all.filter(a=>a[1].n<0).sort((a,b)=>b[1].n-a[1].n);
+ $('app').innerHTML=(warn?`<section class="late">${warn}</section>`:'')+(all.length?'':'<section><small>未有日子，喺下面新增。</small></section>')+up.map(card).join('')+(past.length?'<small>已經過去</small>'+past.map(card).join(''):'');
+ $('bk').value=JSON.stringify(S);$('hol').value=S.hol.join('\n')}
+function commit(){armed=null;save();render()}
+const f=$('f'),sync=()=>{const p=f.type.value==='payday';$('dl').hidden=p;f.date.required=!p};
+f.type.onchange=sync;
+function reset(){edit=null;f.reset();sync();$('cx').hidden=true;$('ft').textContent='新增日子';$('add').open=false}
+$('cx').onclick=reset;
+f.onsubmit=ev=>{ev.preventDefault();const e={id:edit||uid(),title:f.title.value.trim(),type:f.type.value,date:f.type.value==='payday'?'':f.date.value};if(!e.title)return;
+ const i=S.events.findIndex(x=>x.id===e.id);i<0?S.events.push(e):S.events[i]=e;reset();commit()};
+$('app').addEventListener('toggle',ev=>{const d=ev.target;if(d.dataset.ev)d.open?open.add(d.dataset.ev):open.delete(d.dataset.ev)},true);
+$('app').onclick=ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const id=b.dataset.id,e=S.events.find(x=>x.id===id);
+ if(b.dataset.a==='edit'){edit=id;f.title.value=e.title;f.type.value=e.type;f.date.value=e.date;sync();$('cx').hidden=false;$('ft').textContent='修改日子';$('add').open=true;$('add').scrollIntoView({behavior:'smooth'})}
+ else{if(armed!==id){armed=id;render();return}S.events=S.events.filter(x=>x.id!==id);if(edit===id)reset();commit()}};
+$('hs').onclick=()=>{const l=$('hol').value.split(/[\s,]+/).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x));S.hol=l;commit()};
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));$('bm').textContent='已複製'}catch(e){$('bk').select()}};
+$('im').onclick=()=>{try{S=clean(JSON.parse($('bk').value));commit();$('bm').textContent='匯入成功'}catch(e){$('bm').textContent='匯入失敗，內容唔係備份格式。'}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js');
+</script></body></html>

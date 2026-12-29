@@ -28,7 +28,7 @@ select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 <a href="../">← My Apps</a><h1>Countdown</h1><div id="app" style="display:flex;flex-direction:column;gap:14px"></div>
 <details id="add"><summary id="ft">新增日子</summary><form id="f">
 <label>名稱<input name="title" required></label>
-<label>類型<select name="type"><option value="once">一次性（過咗會變正數）</option><option value="yearly">每年重複（生日、紀念日）</option><option value="payday">出糧日（月中及月尾）</option></select></label>
+<label>類型<select name="type"><option value="once">一次性（過咗會變正數）</option><option value="monthly">每月重複（交租、帳單）</option><option value="yearly">每年重複（生日、紀念日）</option><option value="payday">出糧日（月中及月尾）</option></select></label>
 <label id="dl">日期<input type="date" name="date" required></label>
 <div class="r"><button class="pri">儲存</button><button type="button" id="cx" hidden>取消</button></div></form></details>
 <details><summary>額外假期（出糧日用）</summary><p><small>已自動避開週末、Family Day 同 Good Friday。公司有其他假期撞正 15 號或月尾，就喺度加（一行一個，例如 2027-09-30）。</small></p><textarea id="hol" aria-label="額外假期"></textarea><button id="hs">儲存假期</button></details>
@@ -52,12 +52,14 @@ function paydays(){const n=new Date(today()),y=n.getUTCFullYear(),m=n.getUTCMont
  for(let i=-2;i<=4;i++)out.push(prevBiz(D(y,m+i,15)),prevBiz(D(y,m+i+1,0)));return out}
 function yearly(s){const[,m,d]=s.split('-').map(Number),y=new Date(today()).getUTCFullYear();
  const at=y=>D(y,m-1,Math.min(d,new Date(D(y,m,0)).getUTCDate()));return at(y)>=today()?at(y):at(y+1)}
+function monthly(s){const start=parse(s),d=new Date(start).getUTCDate(),from=Math.max(start,today()),n=new Date(from),y=n.getUTCFullYear(),m=n.getUTCMonth();
+ const at=i=>D(y,m+i,Math.min(d,new Date(D(y,m+i+1,0)).getUTCDate()));return at(0)>=from?at(0):at(1)}
 function info(e){const t=today();
  if(e.type==='payday'){const p=paydays(),i=p.findIndex(x=>x>=t);return{at:p[i],n:(p[i]-t)/DAY,sub:'上次出糧 '+show(p[i-1])+'<br>之後：'+p.slice(i+1,i+4).map(show).join('、')}}
- const at=e.type==='yearly'?yearly(e.date):parse(e.date);
- return{at,n:(at-t)/DAY,sub:e.type==='yearly'?'每年 · 由 '+esc(e.date)+' 起':''}}
+ const at=e.type==='yearly'?yearly(e.date):e.type==='monthly'?monthly(e.date):parse(e.date);
+ return{at,n:(at-t)/DAY,sub:e.type==='monthly'?'每月 '+Number(e.date.slice(8))+' 號 · 由 '+esc(e.date)+' 起':e.type==='yearly'?'每年 · 由 '+esc(e.date)+' 起':''}}
 function clean(o){if(!o||!Array.isArray(o.events))throw 0;
- return{events:o.events.map(e=>({id:uid(),title:String(e.title??''),type:['once','yearly','payday'].includes(e.type)?e.type:'once',date:/^\d{4}-\d\d-\d\d$/.test(e.date)?e.date:''})).filter(e=>e.type==='payday'||e.date),
+ return{events:o.events.map(e=>({id:uid(),title:String(e.title??''),type:['once','monthly','yearly','payday'].includes(e.type)?e.type:'once',date:/^\d{4}-\d\d-\d\d$/.test(e.date)?e.date:''})).filter(e=>e.type==='payday'||e.date),
  hol:(Array.isArray(o.hol)?o.hol:[]).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x))}}
 let S={events:[{id:'pay',title:'出糧日',type:'payday',date:''}],hol:[]},edit=null,armed=null,warn='';
 try{const r=localStorage.getItem(K);if(r)S=clean(JSON.parse(r))}catch(e){warn='讀取唔到舊資料。'}

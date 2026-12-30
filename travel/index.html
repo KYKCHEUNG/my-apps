@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Travel Map</title>
+<link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--fg:#13231f;--mute:#5d716b;--line:#dde6e3;--acc:#0b6e5f;--on:#fff;--bad:#a9322b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1715;--card:#17261f;--fg:#e4efeb;--mute:#93aaa3;--line:#2b403a;--acc:#4cc3ab;--on:#06201a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding-block:20px 40px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0}h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere}a{color:var(--acc)}small{color:var(--mute)}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+details{display:block}summary{cursor:pointer;font-weight:600}
+input,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0}
+button{cursor:pointer}.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}.del{color:var(--bad)}
+.ic{border:0;background:none;padding:4px 7px}textarea{width:100%;height:90px;font-size:12px}
+.r{display:flex;gap:8px;align-items:center}.r>.g{flex:1;min-width:0;overflow-wrap:anywhere}.w{flex-wrap:wrap}
+form{display:flex;flex-direction:column;gap:8px}label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acc)}.done{text-decoration:line-through;color:var(--mute)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.late{color:var(--bad)}
+
+#map{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+svg{display:block;width:100%;aspect-ratio:4/3;max-height:65vh;touch-action:none;background:var(--sea)}
+.co{fill:var(--land);stroke:var(--edge);stroke-width:.6;vector-effect:non-scaling-stroke}.co.v{fill:var(--vis)}
+.zb{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}.zb button{width:38px;height:38px;padding:0}
+:root{--sea:#dcebf2;--land:#f7f7f2;--edge:#a9b9b4;--vis:#4fb39f}
+@media(prefers-color-scheme:dark){:root{--sea:#10222b;--land:#2a3a36;--edge:#51655f;--vis:#2f9c87}}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}li button{width:100%;text-align:left}
+</style></head><body><main>
+<a href="../">← My Apps</a><h1>My Travel Map</h1><small id="count">載入地圖中…</small>
+<div id="map"><svg id="svg" role="img" aria-label="去過嘅國家同城市地圖"><g id="land"></g><g id="flags"></g></svg>
+<div class="zb"><button data-z="0.6" aria-label="放大">＋</button><button data-z="1.67" aria-label="縮細">－</button><button data-z="0" aria-label="睇全圖">🌐</button></div></div>
+<small id="msg" role="status">兩隻手指放大，拖動移動。撳旗睇城市。</small>
+<section><h2>加城市</h2><input id="q" type="search" placeholder="搜尋城市（中文或英文）" autocomplete="off" aria-label="搜尋城市"><ul id="res"></ul>
+<button id="tap">搵唔到？喺地圖上撳位置</button></section>
+<section id="ed" hidden><h2 id="eh"></h2><form id="f"><label>城市名<input name="name" required></label><label>到訪日期（選填）<input type="date" name="date"></label><label>筆記（選填）<input name="note"></label>
+<div class="r w"><button class="pri">儲存</button><button type="button" id="cx">取消</button><button type="button" class="del" id="rm">刪除</button></div></form></section>
+<section><h2>我去過</h2><div id="list"></div></section>
+<details><summary>備份</summary><p><small>資料只存喺呢部裝置。</small></p><textarea id="bk" aria-label="備份內容"></textarea><div class="r w"><button id="cp">複製備份</button><button id="im">由上面文字匯入（取代現有）</button></div><small id="bm"></small></details>
+<small>地圖同城市資料：Natural Earth</small>
+</main><script>
+const K='travel-v1',$=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* plain lon/lat projection: x = longitude, y = -latitude */
+const FULL={x:-180,y:-84,w:360,h:144};
+let V={...FULL},W=[],CITY=[],P=[],draft=null,armed=false,tapping=false,warn='';
+function clean(o){if(!o||!Array.isArray(o.places))throw 0;return o.places.map(p=>({id:uid(),name:String(p.name??''),cc:String(p.cc??''),lat:+p.lat,lon:+p.lon,date:String(p.date??''),note:String(p.note??'')})).filter(p=>p.name&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180)}
+try{const r=localStorage.getItem(K);if(r)P=clean(JSON.parse(r))}catch(e){warn='讀取唔到舊資料。'}
+function save(){try{localStorage.setItem(K,JSON.stringify({places:P}))}catch(e){$('msg').textContent='儲存唔到，請複製備份。'}}
+const country=cc=>W.find(c=>c[0]===cc);
+const cname=cc=>{const c=country(cc);return c?c[1]:'其他'};
+function inside(x,y,rings){let n=false;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const[a,b]=r[i],[c,d]=r[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)n=!n}return n}
+/* country at a point; coasts are simplified, so fall back to the nearest border within ~1 degree */
+function at(lon,lat){const hit=W.filter(c=>inside(lon,lat,c[3]));if(hit.length)return(hit.find(c=>['HKG','MAC'].includes(c[0]))||hit[0])[0];
+ let best='',d=1;for(const c of W)for(const r of c[3])for(const[x,y]of r){const e=Math.hypot(x-lon,y-lat);if(e<d){d=e;best=c[0]}}return best}
+function view(){const b=$('svg').getBoundingClientRect(),asp=b.height/b.width;
+ V.w=Math.min(Math.max(V.w,2),Math.max(360,144/asp));V.h=V.w*asp;
+ V.x=V.w>=360?-V.w/2:Math.min(180-V.w,Math.max(-180,V.x));V.y=V.h>=144?-12-V.h/2:Math.min(60-V.h,Math.max(-84,V.y));
+ $('svg').setAttribute('viewBox',`${V.x} ${V.y} ${V.w} ${V.h}`);flags()}
+function flags(){const u=V.w/($('svg').clientWidth||360);
+ $('flags').innerHTML=P.map(p=>`<g data-id="${p.id}" transform="translate(${p.lon} ${-p.lat}) scale(${u})" style="cursor:pointer"><title>${esc(p.name)}</title><rect x="-6" y="-30" width="28" height="34" fill="transparent"/><circle r="2.5" fill="#222"/><path d="M0 0V-26" stroke="#222" stroke-width="2"/><path d="M1 -26H19L15 -19.5L19 -13H1Z" fill="#d62d20" stroke="#fff" stroke-width=".8"/><text x="8.5" y="-15.5" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">K</text></g>`).join('')}
+function refresh(){const seen=new Set(P.map(p=>p.cc).filter(Boolean));
+ for(const e of $('land').children)e.classList.toggle('v',seen.has(e.dataset.cc));
+ $('count').textContent=warn||`${seen.size} 個國家／地區 · ${P.length} 個城市`;
+ const groups={};for(const p of P)(groups[cname(p.cc)]??=[]).push(p);
+ $('list').innerHTML=P.length?Object.keys(groups).sort((a,b)=>a.localeCompare(b,'zh-Hant')).map(k=>`<p><b>${esc(k)}</b></p>`+groups[k].map(p=>`<div class="r"><div class="g">${esc(p.name)}<br><small>${esc([p.date,p.note].filter(Boolean).join(' · '))}</small></div><button class="ic" data-id="${p.id}" aria-label="修改 ${esc(p.name)}">✎</button></div>`).join('')).join(''):'<small>未有城市。喺上面搜尋加第一個。</small>';
+ $('bk').value=JSON.stringify({places:P});flags()}
+function fit(){if(!P.length){V={...FULL};view();return}const b=$('svg').getBoundingClientRect(),asp=b.height/b.width,xs=P.map(p=>p.lon),ys=P.map(p=>-p.lat);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);V.w=Math.max(40,(x1-x0)*1.3,(y1-y0)*1.3/asp);V.x=(x0+x1-V.w)/2;V.y=(y0+y1-V.w*asp)/2;view()}
+function focus(p){V.w=Math.min(V.w,40);const b=$('svg').getBoundingClientRect();V.x=p.lon-V.w/2;V.y=-p.lat-V.w*b.height/b.width/2;view()}
+function openEd(p){draft={...p};armed=false;$('ed').hidden=false;$('eh').textContent=(P.some(x=>x.id===p.id)?'修改城市 · ':'新增城市 · ')+cname(p.cc);
+ const f=$('f');f.elements.name.value=p.name;f.date.value=p.date;f.note.value=p.note;$('rm').hidden=!P.some(x=>x.id===p.id);$('rm').textContent='刪除';$('ed').scrollIntoView({behavior:'smooth',block:'center'})}
+function closeEd(){draft=null;$('ed').hidden=true}
+$('f').onsubmit=e=>{e.preventDefault();const f=e.target,name=f.elements.name.value.trim();if(!name)return;
+ const p={...draft,name,date:f.date.value,note:f.note.value.trim()},i=P.findIndex(x=>x.id===p.id);i<0?P.push(p):P[i]=p;closeEd();save();refresh();focus(p);$('msg').textContent='已儲存 '+name;$('map').scrollIntoView({behavior:'smooth'})};
+$('cx').onclick=closeEd;
+$('rm').onclick=()=>{if(!armed){armed=true;$('rm').textContent='再按一次確認';return}P=P.filter(x=>x.id!==draft.id);closeEd();save();refresh()};
+$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openEd(P.find(p=>p.id===b.dataset.id))};
+let found=[];
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+$('q').oninput=()=>{const q=norm($('q').value.trim());found=[];if(q){const a=[],b=[];for(const c of CITY){const n=norm(c[0]);if(n.startsWith(q)||c[1].startsWith(q))a.push(c);else if(n.includes(q)||c[1].includes(q))b.push(c);if(a.length>=8)break}found=a.concat(b).slice(0,8)}
+ $('res').innerHTML=found.map((c,i)=>`<li><button data-i="${i}">${esc(c[0])}${c[1]?' '+esc(c[1]):''}<br><small>${esc([c[3],cname(c[2]||at(c[5],c[4]))].filter(Boolean).join(', '))}</small></button></li>`).join('')||(q?'<li><small>搵唔到，試下面「喺地圖上撳位置」。</small></li>':'')};
+$('res').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const c=found[b.dataset.i];$('q').value='';$('res').innerHTML='';
+ const old=P.find(p=>p.name===c[0]&&Math.abs(p.lat-c[4])<.01&&Math.abs(p.lon-c[5])<.01);
+ openEd(old||{id:uid(),name:c[0],cc:c[2]||at(c[5],c[4]),lat:c[4],lon:c[5],date:'',note:''})};
+$('tap').onclick=()=>{tapping=true;closeEd();$('msg').textContent='放大地圖，然後撳城市嘅位置。';$('map').scrollIntoView({behavior:'smooth'})};
+/* pan, pinch and tap */
+const pts=new Map();let moved=0,start=null,target=null;
+const svg=$('svg'),unit=()=>V.w/svg.clientWidth;
+function zoom(k,cx,cy){const b=svg.getBoundingClientRect(),px=(cx??b.left+b.width/2)-b.left,py=(cy??b.top+b.height/2)-b.top,u=unit(),mx=V.x+px*u,my=V.y+py*u;
+ V.w=Math.min(Math.max(V.w*k,2),Math.max(360,144*b.width/b.height));const n=V.w/b.width;V.x=mx-px*n;V.y=my-py*n;view()}
+svg.addEventListener('pointerdown',e=>{if(!pts.size){moved=0;target=e.target.closest('[data-id]');start=e}else moved=99;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{svg.setPointerCapture(e.pointerId)}catch(_){}});
+svg.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o)return;const n={x:e.clientX,y:e.clientY};
+ if(pts.size===1){moved+=Math.hypot(n.x-o.x,n.y-o.y);V.x-=(n.x-o.x)*unit();V.y-=(n.y-o.y)*unit();pts.set(e.pointerId,n);view()}
+ else{const q=[...pts].find(([id])=>id!==e.pointerId)[1],d0=Math.hypot(o.x-q.x,o.y-q.y),d1=Math.hypot(n.x-q.x,n.y-q.y);pts.set(e.pointerId,n);if(d0&&d1)zoom(d0/d1,(n.x+q.x)/2,(n.y+q.y)/2)}});
+function end(e){if(!pts.delete(e.pointerId)||pts.size||moved>8||e.type==='pointercancel')return;
+ if(tapping){const b=svg.getBoundingClientRect(),lon=V.x+(e.clientX-b.left)*unit(),lat=-(V.y+(e.clientY-b.top)*unit());const cc=at(lon,lat);
+  if(!cc){$('msg').textContent='嗰度係海，請撳陸地。';return}tapping=false;$('msg').textContent='';openEd({id:uid(),name:'',cc,lat:+lat.toFixed(3),lon:+lon.toFixed(3),date:'',note:''})}
+ else if(target){const p=P.find(x=>x.id===target.dataset.id);if(p)$('msg').textContent=[p.name,cname(p.cc),p.date,p.note].filter(Boolean).join(' · ')}}
+svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.2:.83,e.clientX,e.clientY)},{passive:false});
+document.querySelector('.zb').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;+b.dataset.z?zoom(+b.dataset.z):(V={...FULL},view())};
+addEventListener('resize',view);
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('bk').value=JSON.stringify({places:P}));$('bm').textContent='已複製'}catch(e){$('bk').select()}};
+$('im').onclick=()=>{try{P=clean(JSON.parse($('bk').value));closeEd();save();refresh();$('bm').textContent='匯入成功'}catch(e){$('bm').textContent='匯入失敗，內容唔係備份格式。'}};
+Promise.all(['world.json','cities.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([w,c])=>{W=w;CITY=c;
+ $('land').innerHTML=W.map(x=>`<path class="co" data-cc="${x[0]}" d="${x[3].map(r=>'M'+r.map(([a,b])=>a+' '+(-b)).join('L')+'Z').join('')}"/>`).join('');
+ refresh();fit()}).catch(()=>{$('count').textContent='地圖載入唔到，請連網再開一次。'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js');
+</script></body></html>

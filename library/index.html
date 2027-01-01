@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>我的書房</title>
+<link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--fg:#13231f;--mute:#5d716b;--line:#dde6e3;--acc:#0b6e5f;--on:#fff;--bad:#a9322b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1715;--card:#17261f;--fg:#e4efeb;--mute:#93aaa3;--line:#2b403a;--acc:#4cc3ab;--on:#06201a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding-block:20px 40px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0}h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere}a{color:var(--acc)}small{color:var(--mute)}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+details{display:block}summary{cursor:pointer;font-weight:600}
+input,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0}
+button{cursor:pointer}.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}.del{color:var(--bad)}
+.ic{border:0;background:none;padding:4px 7px}textarea{width:100%;height:90px;font-size:12px}
+.r{display:flex;gap:8px;align-items:center}.r>.g{flex:1;min-width:0;overflow-wrap:anywhere}.w{flex-wrap:wrap}
+form{display:flex;flex-direction:column;gap:8px}label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acc)}.done{text-decoration:line-through;color:var(--mute)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.late{color:var(--bad)}
+
+h1,.serif,.sp span,dialog h2{font-family:Baskerville,'Hoefler Text',Garamond,'Songti TC','Songti SC','Noto Serif CJK TC',serif}
+:root{--wood:#8a5a34;--wood2:#5f3b20;--back:#e7d9c3}
+@media(prefers-color-scheme:dark){:root{--wood:#6e4729;--wood2:#3f2716;--back:#241a12}}
+#shelf{display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:3px;row-gap:0;padding:0 10px;border:10px solid var(--wood2);border-radius:8px;min-height:436px;align-content:flex-start;
+ background:repeating-linear-gradient(var(--back) 0 196px,var(--wood) 196px 207px,var(--wood2) 207px 212px)}
+.slot{height:212px;display:flex;align-items:flex-end;padding-bottom:16px}
+.sp{position:relative;border:0;border-radius:4px 4px 1px 1px;padding:13px 5px;color:#f8eed6;display:flex;align-items:center;justify-content:center;overflow:hidden;
+ box-shadow:inset 4px 0 6px #ffffff26,inset -5px 0 8px #0005,2px 0 3px #0004}
+.sp::before,.sp::after{content:"";position:absolute;left:0;right:0;height:2px;background:#e3c478;opacity:.8}.sp::before{top:7px}.sp::after{bottom:7px}
+.sp span{writing-mode:vertical-rl;text-orientation:mixed;max-height:100%;overflow-wrap:anywhere;text-align:center;font-size:15px;line-height:1.15;letter-spacing:.04em}
+.sp:active{transform:translateY(-6px)}
+.empty{width:100%;text-align:center;padding-top:60px;color:var(--mute)}
+dialog{width:min(520px,calc(100% - 24px));max-height:85vh;border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--card);color:var(--fg)}
+dialog::backdrop{background:#0008}dialog h2{font-size:1.5rem;text-align:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+dialog h3{font-size:.85rem;color:var(--mute);margin:16px 0 4px}.txt{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+dialog textarea{height:130px;font-size:16px}
+</style></head><body><main>
+<a href="../">← My Apps</a><h1>我的書房</h1><small id="count"></small>
+<div id="shelf"></div>
+<button class="pri" id="add">＋ 加書</button>
+<details><summary>備份</summary><p><small>資料只存喺呢部裝置，冇加密。定期複製備份。</small></p><textarea id="bk" aria-label="備份內容"></textarea><div class="r w"><button id="cp">複製備份</button><button id="im">由上面文字匯入（取代現有）</button></div><small id="bm"></small></details>
+<dialog id="view"><h2 id="vt"></h2><div id="vb"></div><div class="r w" style="margin-top:18px"><button class="pri" id="ve">修改</button><button class="del" id="vd">刪除</button><span class="g"></span><button id="vc">合上</button></div></dialog>
+<dialog id="form"><form id="f"><h2 id="ft"></h2><label>書名<input name="title" required maxlength="200"></label><label>摘要（選填）<textarea name="summary"></textarea></label><label>感想（選填）<textarea name="thoughts"></textarea></label><div class="r"><button class="pri">儲存</button><button type="button" id="fc">取消</button></div></form></dialog>
+</main><script>
+const K='library-v1',$=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const COL=['#6d2e2a','#1f4d45','#26395c','#7a5a1e','#4a2f55','#5a3a24','#2f4a2a','#3a3f47','#8a3f22','#1d4b63'];
+function clean(o){if(!o||!Array.isArray(o.books))throw 0;const t=x=>String(x??'');
+ return o.books.map(b=>({id:uid(),title:t(b.title).trim(),summary:t(b.summary),thoughts:t(b.thoughts)})).filter(b=>b.title)}
+let B=[],cur=null,editing=null,armed=false,broken=false;
+try{const r=localStorage.getItem(K);if(r)B=clean(JSON.parse(r))}catch(e){broken=true}
+function save(){try{localStorage.setItem(K,JSON.stringify({books:B}));broken=false}catch(e){alert('儲存唔到，請複製備份。')}}
+/* colour and size come from the title, so a book looks the same every time */
+const hash=s=>[...s].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7);
+function render(){$('count').textContent=broken?'讀取唔到舊資料。':B.length+' 本書';
+ $('shelf').innerHTML=B.length?B.map(b=>{const h=hash(b.title);return`<div class="slot"><button class="sp" data-id="${b.id}" title="${esc(b.title)}" style="background:${COL[h%COL.length]};min-width:${34+(h>>4)%4*4}px;height:${170+(h>>8)%4*7}px"><span>${esc(b.title)}</span></button></div>`}).join(''):'<div class="empty serif">書架仲係空嘅。<br>撳「加書」放第一本上去。</div>';
+ $('bk').value=JSON.stringify({books:B})}
+function open_(b){cur=b.id;armed=false;$('vt').textContent=b.title;$('vd').textContent='刪除';
+ $('vb').innerHTML=[['摘要',b.summary],['感想',b.thoughts]].filter(x=>x[1]).map(([l,v])=>`<h3>${l}</h3><p class="txt serif">${esc(v)}</p>`).join('')||'<p><small>未有內容，撳「修改」加。</small></p>';$('view').showModal()}
+function form(b){editing=b?b.id:null;const f=$('f');f.reset();$('ft').textContent=b?'修改':'加書';if(b){f.elements.title.value=b.title;f.summary.value=b.summary;f.thoughts.value=b.thoughts}$('form').showModal()}
+$('shelf').onclick=e=>{const s=e.target.closest('[data-id]');if(s)open_(B.find(b=>b.id===s.dataset.id))};
+$('add').onclick=()=>form();
+$('vc').onclick=()=>$('view').close();$('fc').onclick=()=>$('form').close();
+$('ve').onclick=()=>{$('view').close();form(B.find(b=>b.id===cur))};
+$('vd').onclick=()=>{if(!armed){armed=true;$('vd').textContent='再按一次確認';return}B=B.filter(b=>b.id!==cur);save();render();$('view').close()};
+$('f').onsubmit=e=>{e.preventDefault();const f=e.target,b={id:editing||uid(),title:f.elements.title.value.trim(),summary:f.summary.value.trim(),thoughts:f.thoughts.value.trim()};if(!b.title)return;
+ const i=B.findIndex(x=>x.id===b.id);i<0?B.push(b):B[i]=b;save();render();$('form').close()};
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('bk').value=JSON.stringify({books:B}));$('bm').textContent='已複製'}catch(e){$('bk').select()}};
+$('im').onclick=()=>{try{B=clean(JSON.parse($('bk').value));save();render();$('bm').textContent='匯入成功'}catch(e){$('bm').textContent='匯入失敗，內容唔係備份格式。'}};
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js');
+</script></body></html>
